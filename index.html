@@ -1,0 +1,784 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Doodle Duel</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;700;800&family=Nunito:wght@500;700;800;900&display=swap">
+<style>
+/* Layout: one centered phone-width column; a white "paper" canvas is the hero of every turn. */
+:root{
+  --bg:#E8EEF6; --surface:#FFFFFF; --surface-2:#F3F6FA; --ink:#1D2939; --muted:#5F6E82; --line:#D3DCE8;
+  --accent:#FF7A1A; --accent-ink:#FFFFFF; --accent-soft:#FFE6D3;
+  --teal:#0F9E95; --teal-soft:#D5F3F0; --gold:#E8A800; --gold-soft:#FFF1C2; --danger:#D93D42;
+  --tile:#FFFFFF; --tile-edge:#C9D3E0; --slot:#DCE4EE;
+  --shadow:0 2px 0 rgba(29,41,57,.08),0 8px 24px rgba(29,41,57,.08);
+  --display:"Lexend","Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --body:"Nunito",ui-rounded,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#111722; --surface:#1A2230; --surface-2:#222C3C; --ink:#EAF0F8; --muted:#9AA8BB; --line:#2E3A4D;
+  --accent:#FF8A33; --accent-ink:#1A1206; --accent-soft:#3A2617;
+  --teal:#2CC4B9; --teal-soft:#123532; --gold:#FFC83D; --gold-soft:#3A3014; --danger:#FF6B6F;
+  --tile:#253044; --tile-edge:#3A4860; --slot:#2A3547;
+  --shadow:0 2px 0 rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.3); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111722; --surface:#1A2230; --surface-2:#222C3C; --ink:#EAF0F8; --muted:#9AA8BB; --line:#2E3A4D;
+  --accent:#FF8A33; --accent-ink:#1A1206; --accent-soft:#3A2617;
+  --teal:#2CC4B9; --teal-soft:#123532; --gold:#FFC83D; --gold-soft:#3A3014; --danger:#FF6B6F;
+  --tile:#253044; --tile-edge:#3A4860; --slot:#2A3547;
+  --shadow:0 2px 0 rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.3); color-scheme:dark}
+
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px 28px;
+  -webkit-tap-highlight-color:transparent}
+.app{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1,h2,h3{font-family:var(--display);font-weight:700;margin:0;text-wrap:balance;line-height:1.15;letter-spacing:-.01em}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.muted{color:var(--muted)}
+.label{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+
+/* top bar */
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.logo{display:flex;align-items:center;gap:8px;font-family:var(--display);font-size:26px;font-weight:800;letter-spacing:-.01em}
+.logo .pencil{width:34px;height:34px}
+.logo b{color:var(--accent)}
+.iconbtn{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--surface);box-shadow:var(--shadow)}
+.iconbtn svg{width:20px;height:20px}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 22px;border-radius:16px;
+  font-family:var(--display);font-weight:800;font-size:19px;background:var(--accent);color:var(--accent-ink);
+  box-shadow:0 4px 0 color-mix(in srgb,var(--accent) 70%,#000);transition:transform .08s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 color-mix(in srgb,var(--accent) 70%,#000)}
+.btn.teal{background:var(--teal);color:#fff;box-shadow:0 4px 0 color-mix(in srgb,var(--teal) 65%,#000)}
+.btn.ghost{background:var(--surface);color:var(--ink);box-shadow:0 3px 0 var(--line)}
+.btn.small{min-height:42px;font-size:16px;padding:0 14px;border-radius:13px}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.btn.wide{width:100%}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>.btn{flex:1 1 0}
+
+.card{background:var(--surface);border-radius:22px;padding:20px;box-shadow:var(--shadow)}
+
+/* scoreboard */
+.score{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
+.player{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.avatar{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-family:var(--display);font-size:28px;font-weight:800;color:#fff}
+.avatar.a{background:var(--accent)} .avatar.b{background:var(--teal)}
+.player .name{font-weight:800;font-size:17px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.player .you{font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);min-height:15px}
+.streak{display:flex;flex-direction:column;align-items:center;gap:2px;padding:0 6px}
+.streak .num{font-family:var(--display);font-size:44px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.streak .num.hot{color:var(--accent)}
+.stats{display:flex;justify-content:center;gap:10px;margin-top:14px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--surface-2);font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
+.chip.gold{background:var(--gold-soft)}
+.coin{width:16px;height:16px;border-radius:50%;background:var(--gold);box-shadow:inset 0 -2px 0 rgba(0,0,0,.18);display:inline-block;flex:none}
+
+/* turn card */
+.turn{display:flex;flex-direction:column;gap:14px;align-items:stretch;text-align:center}
+.turn h2{font-size:28px}
+.turn p{margin:0}
+.waiting{display:flex;flex-direction:column;gap:10px;align-items:center}
+.linkbtn{color:var(--teal);font-weight:800;text-decoration:underline;text-underline-offset:3px;padding:6px}
+
+/* paper canvas */
+.paper{position:relative;width:100%;aspect-ratio:1/1;max-width:100%;background:#FFFFFF;border-radius:18px;box-shadow:var(--shadow);overflow:hidden;touch-action:none}
+.paper canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.paper .tag{position:absolute;left:10px;top:10px;padding:4px 10px;border-radius:999px;background:rgba(29,41,57,.75);color:#fff;font-size:13px;font-weight:800;pointer-events:none}
+.paper .tag:empty{display:none}
+
+/* toolbox */
+.tools{display:flex;flex-direction:column;gap:10px}
+.swatches{display:grid;grid-template-columns:repeat(11,1fr);gap:6px}
+.sw{aspect-ratio:1/1;border-radius:50%;border:3px solid var(--surface);box-shadow:0 0 0 1px var(--line);min-width:0}
+.sw.on{box-shadow:0 0 0 3px var(--ink);transform:scale(1.08)}
+.sw.eraser{background:repeating-linear-gradient(45deg,#fff 0 4px,#E3E8EF 4px 8px)}
+.toolrow{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.sizes{display:flex;gap:6px}
+.size{width:44px;height:44px;border-radius:12px;background:var(--surface);box-shadow:0 2px 0 var(--line);display:grid;place-items:center}
+.size.on{background:var(--ink)} .size.on i{background:var(--surface)}
+.size i{display:block;border-radius:50%;background:var(--ink)}
+
+/* word pick */
+.picks{display:flex;flex-direction:column;gap:10px}
+.pick{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-radius:18px;background:var(--surface);box-shadow:0 3px 0 var(--line);text-align:left}
+.pick:active{transform:translateY(2px)}
+.pick .w{font-family:var(--display);font-size:24px;font-weight:800;text-transform:uppercase;letter-spacing:.02em}
+.pick .lvl{font-size:12px;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
+.pick.easy .lvl{color:var(--teal)} .pick.medium .lvl{color:var(--gold)} .pick.hard .lvl{color:var(--danger)}
+.coins{display:flex;gap:3px}
+
+/* guessing */
+.slots{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.slot{width:38px;height:46px;border-radius:10px;background:var(--slot);display:grid;place-items:center;font-family:var(--display);font-size:24px;font-weight:800;text-transform:uppercase}
+.slot.filled{background:var(--tile);box-shadow:0 3px 0 var(--tile-edge)}
+.slot.gap{width:14px;background:none}
+.slots.win .slot.filled{background:var(--teal);color:#fff;box-shadow:0 3px 0 color-mix(in srgb,var(--teal) 65%,#000)}
+.slots.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.tile{aspect-ratio:1/1.05;border-radius:12px;background:var(--tile);box-shadow:0 4px 0 var(--tile-edge);font-family:var(--display);font-size:26px;font-weight:800;text-transform:uppercase;min-width:0}
+.tile:active{transform:translateY(3px);box-shadow:0 1px 0 var(--tile-edge)}
+.tile.used,.tile.gone{visibility:hidden}
+
+/* result */
+.result{text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center}
+.result .big{font-family:var(--display);font-size:40px;font-weight:800;text-transform:uppercase;color:var(--accent);letter-spacing:.02em}
+.burst{font-family:var(--display);font-size:22px;font-weight:800}
+
+/* gallery */
+.gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.thumb{display:flex;flex-direction:column;gap:4px;text-align:left;min-width:0}
+.thumb .pic{width:100%;aspect-ratio:1/1;background:#fff;border-radius:12px;box-shadow:0 2px 0 var(--line);overflow:hidden}
+.thumb canvas{width:100%;height:100%;display:block}
+.thumb .cap{font-weight:800;font-size:13px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thumb .by{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thumb .miss{color:var(--danger)}
+.empty{padding:22px;text-align:center;color:var(--muted);border:2px dashed var(--line);border-radius:16px}
+
+/* forms */
+.field{display:flex;flex-direction:column;gap:6px}
+.field input{height:52px;border-radius:14px;border:2px solid var(--line);background:var(--surface-2);color:var(--ink);padding:0 14px;font:inherit;font-size:18px;font-weight:700;width:100%}
+.stack{display:flex;flex-direction:column;gap:14px}
+.note{font-size:14px;color:var(--muted);margin:0}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:800;max-width:calc(100% - 32px);text-align:center;z-index:9}
+.splash{display:grid;place-items:center;min-height:50vh;text-align:center;gap:10px}
+.sync{font-size:12px;font-weight:800;color:var(--muted);text-align:center}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:380px){.slot{width:32px;height:40px;font-size:20px}.tile{font-size:22px}.turn h2{font-size:24px}}
+</style>
+
+<div class="app" id="app">
+  <div class="splash"><div><div class="logo" style="justify-content:center">Doodle <b>Duel</b></div><p class="muted">Sharpening the pencils…</p></div></div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+"use strict";
+const W = 400; // logical drawing space is 400x400
+const COLORS = ["#1D1D1F","#E5383B","#FF8A1F","#FFD23F","#3BB273","#2D7DD2","#7B4FD8","#FF6FB5","#8B5A2B","#9AA3AE"];
+const ERASER = "#FFFFFF";
+const SIZES = [4, 10, 24];
+const WORDS = {
+  easy: ["cat","dog","sun","tree","fish","star","moon","cake","ball","bird","hat","car","boat","apple","house","heart","duck","egg","cup","bed","shoe","pig","frog","bee","snail","kite","flower","rain","door","book","cloud","banana","eye","hand","pizza","bus","cookie","sock","worm","ghost"],
+  medium: ["rainbow","rocket","pirate","castle","snowman","dragon","robot","unicorn","octopus","giraffe","penguin","volcano","mermaid","dinosaur","butterfly","guitar","balloon","cupcake","spider","turtle","pumpkin","crown","bridge","tornado","popcorn","sandwich","shark","monkey","teapot","ladder","bicycle","airplane","lighthouse","ice cream","treasure","owl","witch","camera","igloo","umbrella"],
+  hard: ["birthday","waterfall","astronaut","jellyfish","scarecrow","fireworks","skateboard","sleepover","toothbrush","hamburger","trampoline","roller coaster","haunted house","tree house","bubble bath","sandcastle","spaceship","dentist","waffle","hedgehog","superhero","pillow fight","yo yo","school bus","campfire","snow globe","mailbox","pajamas","eclipse","fairy","treasure map","hot air balloon","magician","peacock","kangaroo","lawn mower","sunburn","quicksand","zombie","echo"]
+};
+const VALUE = {easy:1, medium:2, hard:3};
+const BOMB_COST = 2;
+
+/* ---------- helpers ---------- */
+const $ = (s, r=document) => r.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+const pickRand = a => a[Math.floor(Math.random()*a.length)];
+const shuffle = a => { a = a.slice(); for (let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+const ls = {
+  get(k, d){ try { const v = localStorage.getItem("doodleduel:"+k); return v==null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v){ try { localStorage.setItem("doodleduel:"+k, JSON.stringify(v)); } catch {} },
+  del(k){ try { localStorage.removeItem("doodleduel:"+k); } catch {} }
+};
+let toastT;
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>t.hidden=true, 2600); }
+const coinsHtml = n => `<span class="coins">${'<span class="coin"></span>'.repeat(n)}</span>`;
+const pencilSvg = `<svg class="pencil" viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="4" width="32" height="32" rx="10" fill="var(--accent)"/><path d="M12 28l2.5-7 11-11 4.5 4.5-11 11z" fill="#fff"/><path d="M12 28l2.5-7 4.5 4.5z" fill="#FFD9B8"/><path d="M12 28l1-2.8 1.8 1.8z" fill="#1D2939"/></svg>`;
+
+/* ---------- storage: this device, or a Firebase Realtime Database for two devices ---------- */
+// Only real Firebase addresses are accepted, so an invite link can't point the game elsewhere.
+function cleanDbUrl(u){
+  try {
+    const x = new URL(String(u).trim());
+    if (x.protocol !== "https:" || !/\.(firebaseio\.com|firebasedatabase\.app)$/.test(x.hostname)) return null;
+    return x.origin;
+  } catch { return null; }
+}
+const validCfg = c => !!(c && cleanDbUrl(c.u) === c.u && /^[a-f0-9]{24}$/.test(c.r));
+const newRoom = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2,"0")).join("");
+const roomUrl = (c, path) => `${c.u}/rooms/${c.r}/${path}.json`;
+async function put(c, path, value){
+  const res = await fetch(roomUrl(c, path), {method:"PUT", body: JSON.stringify({j: JSON.stringify(value)})});
+  if (!res.ok) throw new Error("HTTP " + res.status);
+}
+// Values are stored as one JSON string because the database drops empty lists and nulls.
+const unpack = v => { try { return JSON.parse(v.j); } catch { return null; } };
+function cleanState(s){
+  if (!s || !Array.isArray(s.players) || s.players.length !== 2) return null;
+  for (const k of ["coins","streak","best","turns"]) s[k] = Number(s[k]) || 0;
+  s.drawer = s.drawer === 1 ? 1 : 0;
+  s.phase = s.phase === "guess" ? "guess" : "pick";
+  return s;
+}
+const store = {
+  mode: "local", cfg: null,
+  init(onState, onGallery){
+    if (!this.cfg){
+      onState(ls.get("state", null));
+      onGallery(ls.get("gallery", []));
+      return;
+    }
+    const listen = (url, onPut) => {
+      const es = new EventSource(url);
+      es.addEventListener("put", e => { const m = JSON.parse(e.data); onPut(m.path, m.data); });
+      es.addEventListener("cancel", () => toast("The database refused access. Check its rules."));
+      es.onerror = () => toast("Trouble reaching the online game. Retrying…");
+    };
+    listen(roomUrl(this.cfg, "state"), (path, data) => { if (path === "/") onState(data ? cleanState(unpack(data)) : null); });
+    let all = {};
+    listen(roomUrl(this.cfg, "gallery") + '?orderBy=%22%24key%22&limitToLast=36', (path, data) => {
+      if (path === "/") all = data || {};
+      else if (data) all[path.slice(1)] = data;
+      else delete all[path.slice(1)];
+      onGallery(Object.keys(all).sort().reverse().slice(0, 36).map(id => ({...unpack(all[id]), id})).filter(d => d.word));
+    });
+  },
+  async save(state){
+    if (this.mode === "shared"){
+      try { await put(this.cfg, "state", state); }
+      catch (e) { this.fail(e); return false; }
+    }
+    ls.set("state", state);
+    return true;
+  },
+  async addDrawing(d){
+    if (this.mode !== "shared"){
+      const g = ls.get("gallery", []); g.unshift({id:String(Date.now()), ...d});
+      ls.set("gallery", g.slice(0, 18)); return ls.get("gallery", []);
+    }
+    try { await put(this.cfg, "gallery/d" + d.at, d); }
+    catch (e) { this.fail(e); }
+  },
+  fail(e){ console.warn(e); toast("Couldn't save just now. Check your connection and try again."); }
+};
+function forgetGame(){ for (const k of ["state","gallery","me","draft","guess","options"]) ls.del(k); }
+// Opening an invite link connects this device to that game.
+(function readInvite(){
+  const m = location.hash.match(/^#join=([A-Za-z0-9+\/=]+)$/);
+  if (m){
+    let c = null; try { c = JSON.parse(atob(m[1])); } catch {}
+    const old = ls.get("sync", null);
+    if (validCfg(c) && !(old && old.u === c.u && old.r === c.r)){
+      if (!ls.get("state", null) || confirm("Join this online game? It replaces the game on this device.")){ forgetGame(); ls.set("sync", c); }
+    }
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+  const c = ls.get("sync", null);
+  if (validCfg(c)){ store.cfg = c; store.mode = "shared"; }
+})();
+window.addEventListener("hashchange", () => { if (location.hash.startsWith("#join=")) location.reload(); });
+
+/* ---------- state ---------- */
+let S = null;            // shared game state
+let gallery = [];
+let ready = false;
+let me = ls.get("me", null);   // 0, 1, or "both" for a shared device
+let view = {screen:"home"};    // local UI state
+
+function freshState(a, b){
+  return { v:1, players:[a, b], drawer:0, phase:"pick", word:null, level:null, drawing:null,
+           coins:0, streak:0, best:0, turns:0, updated:Date.now() };
+}
+const other = i => i ? 0 : 1;
+const nm = i => (S && S.players[i]) || (i ? "Player 2" : "Player 1");
+const isMe = i => me === "both" || me === i;
+function actor(){ if (!S) return null; return S.phase === "guess" ? other(S.drawer) : S.drawer; }
+
+/* ---------- drawing primitives ---------- */
+function sizeCanvas(cv){
+  const r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const px = Math.max(1, Math.round(r.width * dpr));
+  if (cv.width !== px){ cv.width = px; cv.height = px; }
+  const ctx = cv.getContext("2d"); const k = px / W;
+  ctx.setTransform(k,0,0,k,0,0); ctx.lineCap = "round"; ctx.lineJoin = "round";
+  return ctx;
+}
+function clearCtx(ctx){ ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle="#FFFFFF"; ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height); ctx.restore(); }
+function dot(ctx, st, x, y){ ctx.fillStyle = st.c; ctx.beginPath(); ctx.arc(x, y, st.w/2, 0, Math.PI*2); ctx.fill(); }
+function seg(ctx, st, x0, y0, x1, y1){ ctx.strokeStyle = st.c; ctx.lineWidth = st.w; ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x1,y1); ctx.stroke(); }
+function drawStroke(ctx, st){
+  const p = st.p; if (p.length < 3) return;
+  dot(ctx, st, p[0], p[1]);
+  if (p.length === 3) return;
+  ctx.strokeStyle = st.c; ctx.lineWidth = st.w; ctx.beginPath(); ctx.moveTo(p[0], p[1]);
+  for (let i=3;i<p.length;i+=3) ctx.lineTo(p[i], p[i+1]);
+  ctx.stroke();
+}
+function drawAll(ctx, strokes){ clearCtx(ctx); for (const st of strokes) drawStroke(ctx, st); }
+
+/* Replay: compress long pauses so watching stays fun, then animate point by point. */
+function makeTimeline(strokes){
+  const ev = []; let t = 0, last = null;
+  strokes.forEach((st, si) => {
+    for (let i=0;i<st.p.length;i+=3){
+      const raw = st.p[i+2];
+      if (last != null) t += Math.min(Math.max(raw - last, 0), i === 0 ? 350 : 120);
+      last = raw; ev.push([t, si, i]);
+    }
+  });
+  return ev;
+}
+function replay(cv, drawing, speed, onDone){
+  const ctx = sizeCanvas(cv); clearCtx(ctx);
+  const strokes = drawing ? drawing.strokes : [];
+  const ev = makeTimeline(strokes);
+  let idx = 0, start = null, raf = 0, stopped = false;
+  const step = now => {
+    if (stopped) return;
+    if (start == null) start = now;
+    const t = (now - start) * speed;
+    while (idx < ev.length && ev[idx][0] <= t){
+      const [, si, pi] = ev[idx]; const st = strokes[si], p = st.p;
+      if (pi === 0) dot(ctx, st, p[0], p[1]); else seg(ctx, st, p[pi-3], p[pi-2], p[pi], p[pi+1]);
+      idx++;
+    }
+    if (idx < ev.length) raf = requestAnimationFrame(step); else onDone && onDone();
+  };
+  raf = requestAnimationFrame(step);
+  return { stop(){ stopped = true; cancelAnimationFrame(raf); }, finish(){ stopped = true; cancelAnimationFrame(raf); drawAll(ctx, strokes); } };
+}
+
+/* ---------- render ---------- */
+let cleanup = [];
+function teardown(){ cleanup.forEach(f => { try { f(); } catch {} }); cleanup = []; }
+const app = $("#app");
+
+function topBar(){
+  return `<div class="bar"><div class="logo">${pencilSvg}<span>Doodle <b>Duel</b></span></div>
+    ${S ? `<div class="row" style="gap:8px">
+      <button class="iconbtn" data-go="gallery" aria-label="Gallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></button>
+      <button class="iconbtn" data-go="settings" aria-label="Players and settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg></button>
+    </div>` : ""}</div>`;
+}
+
+function render(){
+  teardown();
+  if (!ready){ return; }
+  if (!S){ return renderSetup(); }
+  if (me === null){ return renderWho(); }
+  const sc = view.screen;
+  if (sc === "pick") return renderPick();
+  if (sc === "draw") return renderDraw();
+  if (sc === "guess") return renderGuess();
+  if (sc === "result") return renderResult();
+  if (sc === "gallery") return renderGallery();
+  if (sc === "watch") return renderWatch();
+  if (sc === "settings") return renderSettings();
+  renderHome();
+}
+function bindGo(){
+  app.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => { view = {screen:b.dataset.go}; render(); }));
+}
+
+function renderSetup(){
+  app.innerHTML = `${topBar()}
+  <div class="card stack">
+    <h2 style="font-size:30px">Who's playing?</h2>
+    <p class="note" style="margin-top:-6px">Take turns drawing a word while the other person guesses it. Keep your streak going as long as you can.</p>
+    <form id="setup" class="stack">
+      <div class="field"><label class="label" for="p1">First player</label><input id="p1" maxlength="16" placeholder="e.g. Dad" autocomplete="off" required></div>
+      <div class="field"><label class="label" for="p2">Second player</label><input id="p2" maxlength="16" placeholder="e.g. Maya" autocomplete="off" required></div>
+      <button class="btn wide" type="submit">Start playing</button>
+    </form>
+  </div>
+  ${previewCard()}`;
+  $("#setup").addEventListener("submit", async e => {
+    e.preventDefault();
+    const a = $("#p1").value.trim(), b = $("#p2").value.trim();
+    if (!a || !b){ toast("Type a name for both players."); return; }
+    S = freshState(a, b); me = null; ls.del("me");
+    await store.save(S); render();
+  });
+}
+function previewCard(){
+  return `<div class="card stack"><span class="label">How a turn works</span>
+    <div style="display:grid;grid-template-columns:auto 1fr;gap:10px 12px;align-items:start">
+      <span class="chip">1</span><span>Pick one of three words. Harder words earn more coins.</span>
+      <span class="chip">2</span><span>Draw it. Every stroke is recorded.</span>
+      <span class="chip">3</span><span>The other player watches it replay and spells the answer from letter tiles.</span>
+      <span class="chip">4</span><span>Got it? Your streak grows and the guesser draws next.</span>
+    </div></div>`;
+}
+
+function renderWho(){
+  app.innerHTML = `${topBar()}
+  <div class="card stack" style="text-align:center">
+    <h2 style="font-size:28px">Who's on this device?</h2>
+    <p class="note">We use this to show the right turn on each phone or tablet.</p>
+    <div class="row"><button class="btn" data-me="0">${esc(nm(0))}</button><button class="btn teal" data-me="1">${esc(nm(1))}</button></div>
+    <button class="btn ghost wide" data-me="both">We share this one device</button>
+  </div>`;
+  app.querySelectorAll("[data-me]").forEach(b => b.addEventListener("click", () => {
+    const v = b.dataset.me; me = v === "both" ? "both" : Number(v); ls.set("me", me); view = {screen:"home"}; render();
+  }));
+}
+
+function scoreboard(){
+  const youTag = i => me === "both" ? "" : (me === i ? "This device" : "");
+  return `<div class="card">
+    <div class="score">
+      <div class="player"><div class="avatar a">${esc(nm(0).slice(0,1).toUpperCase())}</div><div class="name">${esc(nm(0))}</div><div class="you">${youTag(0)}</div></div>
+      <div class="streak"><div class="num ${S.streak>=3?"hot":""}">${S.streak}</div><div class="label">Streak</div></div>
+      <div class="player"><div class="avatar b">${esc(nm(1).slice(0,1).toUpperCase())}</div><div class="name">${esc(nm(1))}</div><div class="you">${youTag(1)}</div></div>
+    </div>
+    <div class="stats"><span class="chip gold"><span class="coin"></span>${S.coins} coins</span><span class="chip">Best streak ${S.best}</span><span class="chip">${S.turns} turns</span></div>
+  </div>`;
+}
+
+function renderHome(){
+  const a = actor(), mine = isMe(a);
+  let turn;
+  if (S.phase === "pick"){
+    turn = mine
+      ? `<h2>${esc(nm(a))}, it's your turn to draw!</h2><p class="muted">Pick a word and draw it for ${esc(nm(other(a)))}.</p><button class="btn wide" id="go">Pick a word</button>`
+      : `<div class="waiting"><h2>Waiting for ${esc(nm(a))} to draw</h2><p class="muted">You'll guess as soon as the drawing is sent.</p><button class="linkbtn" id="takeover">Play as ${esc(nm(a))} on this device</button></div>`;
+  } else {
+    turn = mine
+      ? `<h2>${esc(nm(a))}, ${esc(nm(S.drawer))} drew you something!</h2><p class="muted">Watch it come to life, then spell the answer.</p><button class="btn teal wide" id="go">Watch &amp; guess</button>`
+      : `<div class="waiting"><h2>Waiting for ${esc(nm(a))} to guess</h2><p class="muted">Your drawing of <b>${esc(String(S.word).toUpperCase())}</b> is on its way.</p><button class="linkbtn" id="takeover">Play as ${esc(nm(a))} on this device</button></div>`;
+  }
+  const recent = gallery.slice(0, 3);
+  app.innerHTML = `${topBar()}${scoreboard()}
+    <div class="card turn">${turn}</div>
+    <div class="stack"><div class="bar"><span class="label">Recent drawings</span>${gallery.length ? `<button class="linkbtn" data-go="gallery">See all</button>` : ""}</div>
+      ${recent.length ? `<div class="gallery">${recent.map(thumbHtml).join("")}</div>` : `<div class="empty">Finished drawings land here so you can replay them later.</div>`}
+    </div>
+    <div class="sync">${store.mode === "shared" ? "Online game. Send the invite link from settings to the other player." : "Saved on this device only. Pass it back and forth to play."}</div>`;
+  const go = $("#go"); if (go) go.addEventListener("click", () => { view = {screen: S.phase === "pick" ? "pick" : "guess"}; render(); });
+  const tk = $("#takeover"); if (tk) tk.addEventListener("click", () => { me = a; ls.set("me", me); render(); });
+  bindGo(); paintThumbs();
+}
+
+function thumbHtml(d){
+  return `<button class="thumb" data-watch="${esc(d.id)}" aria-label="Replay ${esc(d.word)}">
+    <span class="pic"><canvas></canvas></span>
+    <span class="cap">${esc(d.word)}</span>
+    <span class="by ${d.guessed ? "" : "miss"}">${esc(d.drawerName || "")}${d.guessed ? "" : " · missed"}</span></button>`;
+}
+function paintThumbs(){
+  app.querySelectorAll("[data-watch]").forEach(b => {
+    const d = gallery.find(x => x.id === b.dataset.watch); if (!d) return;
+    const cv = b.querySelector("canvas"); drawAll(sizeCanvas(cv), d.strokes || []);
+    b.addEventListener("click", () => { view = {screen:"watch", id:d.id}; render(); });
+  });
+}
+
+/* ---- pick a word ---- */
+function renderPick(){
+  if (!view.options){
+    const saved = ls.get("options", null);
+    view.options = (saved && saved.turn === S.turns) ? saved.words : {easy:pickRand(WORDS.easy), medium:pickRand(WORDS.medium), hard:pickRand(WORDS.hard)};
+    ls.set("options", {turn:S.turns, words:view.options});
+  }
+  const o = view.options;
+  app.innerHTML = `${topBar()}
+    <div class="stack"><h2 style="font-size:30px">Choose a word</h2><p class="note" style="margin-top:-8px">${esc(nm(other(S.drawer)))} will try to guess it.</p></div>
+    <div class="picks">${["easy","medium","hard"].map(l => `<button class="pick ${l}" data-word="${esc(o[l])}" data-level="${l}">
+      <span><span class="lvl">${l}</span><br><span class="w">${esc(o[l])}</span></span>${coinsHtml(VALUE[l])}</button>`).join("")}</div>
+    <button class="btn ghost wide" data-go="home">Back</button>`;
+  app.querySelectorAll("[data-word]").forEach(b => b.addEventListener("click", () => {
+    view = {screen:"draw", word:b.dataset.word, level:b.dataset.level}; ls.set("draft", {turn:S.turns, word:view.word, level:view.level, strokes:[]}); render();
+  }));
+  bindGo();
+}
+
+/* ---- draw ---- */
+function renderDraw(){
+  let draft = ls.get("draft", null);
+  if (!view.word && draft && draft.turn === S.turns){ view.word = draft.word; view.level = draft.level; }
+  if (!view.word){ view = {screen:"pick"}; return render(); }
+  const strokes = (draft && draft.turn === S.turns && draft.word === view.word) ? draft.strokes : [];
+  let color = COLORS[0], size = SIZES[1], cur = null, t0 = null, clearArm = false;
+
+  app.innerHTML = `
+    <div class="bar"><div><span class="label">Draw this</span><h2 style="font-size:30px;text-transform:uppercase">${esc(view.word)}</h2></div>${coinsHtml(VALUE[view.level])}</div>
+    <div class="paper" id="paper"><canvas id="cv"></canvas><span class="tag" id="hint">${strokes.length ? "" : "Draw with your finger"}</span></div>
+    <div class="tools">
+      <div class="swatches" id="sw">${COLORS.map((c,i) => `<button class="sw ${i===0?"on":""}" style="background:${c}" data-c="${c}" aria-label="Color ${i+1}"></button>`).join("")}<button class="sw eraser" data-c="${ERASER}" aria-label="Eraser"></button></div>
+      <div class="toolrow">
+        <div class="sizes" id="sz">${SIZES.map((s,i) => `<button class="size ${i===1?"on":""}" data-s="${s}" aria-label="Brush size ${i+1}"><i style="width:${Math.max(6,s*.8)}px;height:${Math.max(6,s*.8)}px"></i></button>`).join("")}</div>
+        <div class="row" style="gap:6px"><button class="btn ghost small" id="undo">Undo</button><button class="btn ghost small" id="clear">Clear</button></div>
+      </div>
+    </div>
+    <div class="row"><button class="btn ghost" id="back">Change word</button><button class="btn" id="send">Send to ${esc(nm(other(S.drawer)))}</button></div>`;
+
+  const cv = $("#cv"); let ctx = sizeCanvas(cv); drawAll(ctx, strokes);
+  const saveDraft = () => ls.set("draft", {turn:S.turns, word:view.word, level:view.level, strokes});
+  const pos = e => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / r.width * W * 10)/10, Math.round((e.clientY - r.top) / r.height * W * 10)/10]; };
+  const now = () => { if (t0 == null){ const lastT = lastTime(strokes); t0 = performance.now() - (lastT ? lastT + 400 : 0); } return Math.round(performance.now() - t0); };
+  const down = e => {
+    e.preventDefault(); cv.setPointerCapture && cv.setPointerCapture(e.pointerId);
+    const [x,y] = pos(e); cur = {c:color, w:size, p:[x,y,now()]}; strokes.push(cur); dot(ctx, cur, x, y); $("#hint").textContent = "";
+  };
+  const move = e => {
+    if (!cur) return; e.preventDefault();
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ev of (evs.length ? evs : [e])){
+      const [x,y] = pos(ev), p = cur.p, lx = p[p.length-3], ly = p[p.length-2];
+      if (Math.hypot(x-lx, y-ly) < 1.6) continue;
+      p.push(x, y, now()); seg(ctx, cur, lx, ly, x, y);
+    }
+  };
+  const up = () => { if (cur){ cur = null; saveDraft(); } };
+  cv.addEventListener("pointerdown", down); cv.addEventListener("pointermove", move);
+  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up); cv.addEventListener("pointerleave", up);
+  const onResize = () => { ctx = sizeCanvas(cv); drawAll(ctx, strokes); };
+  window.addEventListener("resize", onResize); cleanup.push(() => window.removeEventListener("resize", onResize));
+
+  $("#sw").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (!b) return; color = b.dataset.c; $("#sw").querySelectorAll(".sw").forEach(x => x.classList.toggle("on", x === b)); });
+  $("#sz").addEventListener("click", e => { const b = e.target.closest("[data-s]"); if (!b) return; size = Number(b.dataset.s); $("#sz").querySelectorAll(".size").forEach(x => x.classList.toggle("on", x === b)); });
+  $("#undo").addEventListener("click", () => { strokes.pop(); drawAll(ctx, strokes); saveDraft(); });
+  $("#clear").addEventListener("click", e => {
+    if (!strokes.length) return;
+    if (!clearArm){ clearArm = true; e.currentTarget.textContent = "Tap again"; setTimeout(() => { clearArm = false; const b = $("#clear"); if (b) b.textContent = "Clear"; }, 2200); return; }
+    strokes.length = 0; t0 = null; drawAll(ctx, strokes); saveDraft(); clearArm = false; e.currentTarget.textContent = "Clear";
+  });
+  $("#back").addEventListener("click", () => { ls.del("draft"); view = {screen:"pick", options:view.options}; render(); });
+  $("#send").addEventListener("click", async e => {
+    if (!strokes.some(s => s.c !== ERASER)){ toast("Draw something first!"); return; }
+    e.currentTarget.disabled = true;
+    const next = clone(S);
+    Object.assign(next, {phase:"guess", word:view.word, level:view.level, drawing:{strokes: strokes.map(s => ({c:s.c, w:s.w, p:s.p}))}, updated:Date.now()});
+    if (JSON.stringify(next).length > 240000){ toast("That drawing is too big to send. Try fewer scribbles."); e.currentTarget.disabled = false; return; }
+    const ok = await store.save(next);
+    if (!ok){ e.currentTarget.disabled = false; return; }
+    S = next; ls.del("draft"); ls.del("options"); view = {screen:"home"}; render(); toast(`Sent to ${nm(other(S.drawer))}!`);
+  });
+}
+function lastTime(strokes){ const s = strokes[strokes.length-1]; return s ? s.p[s.p.length-1] : 0; }
+
+/* ---- guess ---- */
+function buildTiles(word){
+  const letters = word.toUpperCase().replace(/[^A-Z]/g, "").split("");
+  const total = Math.max(12, Math.ceil((letters.length + 3) / 6) * 6);
+  const alpha = "ABCDEFGHIJKLMNOPRSTUVWY";
+  const extra = []; while (letters.length + extra.length < total) extra.push(pickRand(alpha));
+  return shuffle(letters.map(l => ({l, real:true})).concat(extra.map(l => ({l, real:false})))).map((t,i) => ({...t, i}));
+}
+function renderGuess(){
+  if (S.phase !== "guess"){ view = {screen:"home"}; return render(); }
+  const key = "guess:" + S.turns + ":" + S.word;
+  let g = ls.get("guess", null);
+  if (!g || g.key !== key){ g = {key, tiles: buildTiles(S.word), gone: [], bombs:0}; ls.set("guess", g); }
+  const word = String(S.word).toUpperCase();
+  const slotsN = word.replace(/[^A-Z]/g, "").length;
+  const filled = []; // tile indexes in slot order
+  let player = null, solved = false;
+
+  app.innerHTML = `
+    <div class="bar"><div><span class="label">${esc(nm(S.drawer))} drew this</span><h2 style="font-size:26px">What is it?</h2></div>${coinsHtml(VALUE[S.level] || 1)}</div>
+    <div class="paper"><canvas id="cv"></canvas><span class="tag" id="tag">Watching…</span></div>
+    <div class="slots" id="slots"></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="row">
+      <button class="btn ghost small" id="replay">Replay</button>
+      <button class="btn ghost small" id="bomb"><span class="coin"></span> ${BOMB_COST} Bomb</button>
+      <button class="btn ghost small" id="pass">Give up</button>
+    </div>`;
+  const cv = $("#cv");
+  const play = () => { player && player.stop(); $("#tag").textContent = "Watching…"; player = replay(cv, S.drawing, 1.15, () => { const t = $("#tag"); if (t) t.textContent = ""; }); };
+  play(); cleanup.push(() => player && player.stop());
+  const onResize = () => { player && player.finish(); };
+  window.addEventListener("resize", onResize); cleanup.push(() => window.removeEventListener("resize", onResize));
+
+  function paint(){
+    let k = 0, html = "";
+    for (const ch of word){
+      if (!/[A-Z]/.test(ch)){ html += `<span class="slot gap"></span>`; continue; }
+      const ti = filled[k];
+      html += `<button class="slot ${ti != null ? "filled" : ""}" data-slot="${k}" aria-label="Letter ${k+1}">${ti != null ? g.tiles[ti].l : ""}</button>`; k++;
+    }
+    $("#slots").innerHTML = html;
+    $("#tiles").innerHTML = g.tiles.map(t => `<button class="tile ${filled.includes(t.i) ? "used" : ""} ${g.gone.includes(t.i) ? "gone" : ""}" data-t="${t.i}">${t.l}</button>`).join("");
+    $("#bomb").disabled = S.coins < BOMB_COST || g.tiles.filter(t => !t.real && !g.gone.includes(t.i)).length === 0;
+  }
+  paint();
+
+  $("#tiles").addEventListener("click", e => {
+    const b = e.target.closest("[data-t]"); if (!b || solved) return;
+    const i = Number(b.dataset.t); if (filled.includes(i) || g.gone.includes(i)) return;
+    const empty = filled.findIndex(x => x == null);
+    if (empty >= 0) filled[empty] = i; else if (filled.length < slotsN) filled.push(i); else return;
+    paint(); check();
+  });
+  $("#slots").addEventListener("click", e => {
+    const b = e.target.closest("[data-slot]"); if (!b || solved) return;
+    const k = Number(b.dataset.slot); if (filled[k] == null) return;
+    filled[k] = null; while (filled.length && filled[filled.length-1] == null) filled.pop(); paint();
+  });
+  function check(){
+    if (filled.filter(x => x != null).length < slotsN) return;
+    const guess = filled.map(i => g.tiles[i].l).join("");
+    if (guess === word.replace(/[^A-Z]/g, "")){ solved = true; $("#slots").classList.add("win"); player && player.finish(); setTimeout(() => finishTurn(true), 700); }
+    else { const s = $("#slots"); s.classList.remove("shake"); void s.offsetWidth; s.classList.add("shake"); }
+  }
+  $("#replay").addEventListener("click", play);
+  $("#bomb").addEventListener("click", async () => {
+    const fakes = shuffle(g.tiles.filter(t => !t.real && !g.gone.includes(t.i) && !filled.includes(t.i))).slice(0, 3);
+    if (!fakes.length || S.coins < BOMB_COST) return;
+    const next = clone(S); next.coins -= BOMB_COST; next.updated = Date.now();
+    if (!(await store.save(next))) return;
+    S = next; g.gone.push(...fakes.map(t => t.i)); ls.set("guess", g); paint(); toast(`Boom! ${fakes.length} wrong letters gone.`);
+  });
+  let passArm = false;
+  $("#pass").addEventListener("click", e => {
+    if (!passArm){ passArm = true; e.currentTarget.textContent = "Sure? Tap again"; setTimeout(() => { passArm = false; const b = $("#pass"); if (b) b.textContent = "Give up"; }, 2500); return; }
+    finishTurn(false);
+  });
+}
+
+async function finishTurn(guessed){
+  const prev = S;
+  const next = clone(prev);
+  const val = VALUE[prev.level] || 1;
+  if (guessed){ next.coins += val; next.streak += 1; next.best = Math.max(next.best, next.streak); }
+  else next.streak = 0;
+  next.turns += 1; next.drawer = other(prev.drawer); next.phase = "pick";
+  next.word = null; next.level = null; next.drawing = null; next.updated = Date.now();
+  const ok = await store.save(next);
+  if (!ok) return;
+  const entry = { word: prev.word, level: prev.level, guessed, drawer: prev.drawer, drawerName: nm(prev.drawer), guesserName: nm(other(prev.drawer)),
+                  strokes: prev.drawing ? prev.drawing.strokes : [], at: Date.now() };
+  const g = await store.addDrawing(entry); if (Array.isArray(g)) gallery = g;
+  S = next; ls.del("guess");
+  view = {screen:"result", guessed, word:prev.word, val, entry};
+  render();
+}
+
+function renderResult(){
+  const v = view;
+  app.innerHTML = `${topBar()}
+    <div class="card result">
+      <span class="label">${v.guessed ? "You got it!" : "The word was"}</span>
+      <div class="big">${esc(v.word)}</div>
+      ${v.guessed ? `<div class="burst">+${v.val} ${coinsHtml(v.val)} &nbsp; Streak ${S.streak}${S.streak >= 3 ? " 🔥" : ""}</div>` : `<p class="muted" style="margin:0">Streak reset. Next one!</p>`}
+      <div class="paper" style="max-width:260px"><canvas id="cv"></canvas></div>
+    </div>
+    <div class="card turn">
+      <h2>Now ${esc(nm(S.drawer))} draws for ${esc(nm(other(S.drawer)))}</h2>
+      ${isMe(S.drawer) ? `<button class="btn wide" id="next">Pick a word</button>` : `<button class="btn ghost wide" data-go="home">Done</button>`}
+    </div>`;
+  drawAll(sizeCanvas($("#cv")), v.entry.strokes);
+  const n = $("#next"); if (n) n.addEventListener("click", () => { view = {screen:"pick"}; render(); });
+  bindGo();
+}
+
+/* ---- gallery ---- */
+function renderGallery(){
+  app.innerHTML = `${topBar()}
+    <div class="bar"><h2 style="font-size:28px">Gallery</h2><button class="btn ghost small" data-go="home">Back</button></div>
+    ${gallery.length ? `<div class="gallery">${gallery.map(thumbHtml).join("")}</div>` : `<div class="empty">No drawings yet. Finish a turn and it shows up here.</div>`}
+    <p class="note">Tap any drawing to watch it being drawn again.</p>`;
+  bindGo(); paintThumbs();
+}
+function renderWatch(){
+  const d = gallery.find(x => x.id === view.id);
+  if (!d){ view = {screen:"gallery"}; return render(); }
+  app.innerHTML = `<div class="bar"><div><span class="label">${esc(d.drawerName)} drew</span><h2 style="font-size:30px;text-transform:uppercase">${esc(d.word)}</h2></div><button class="btn ghost small" data-go="gallery">Back</button></div>
+    <div class="paper"><canvas id="cv"></canvas></div>
+    <p class="note" style="text-align:center">${d.guessed ? `${esc(d.guesserName)} guessed it` : `${esc(d.guesserName)} gave up on this one`} · ${new Date(d.at).toLocaleDateString(undefined,{month:"short",day:"numeric"})}</p>
+    <button class="btn wide" id="again">Replay</button>`;
+  let p = replay($("#cv"), d, 1.2); cleanup.push(() => p.stop());
+  $("#again").addEventListener("click", () => { p.stop(); p = replay($("#cv"), d, 1.2); });
+  bindGo();
+}
+
+/* ---- settings ---- */
+function renderSettings(){
+  app.innerHTML = `${topBar()}
+    <div class="bar"><h2 style="font-size:28px">Players</h2><button class="btn ghost small" data-go="home">Back</button></div>
+    <form class="card stack" id="names">
+      <div class="field"><label class="label" for="n1">First player</label><input id="n1" maxlength="16" value="${esc(nm(0))}"></div>
+      <div class="field"><label class="label" for="n2">Second player</label><input id="n2" maxlength="16" value="${esc(nm(1))}"></div>
+      <button class="btn teal wide" type="submit">Save names</button>
+    </form>
+    ${onlineCard()}
+    <div class="card stack"><span class="label">This device</span>
+      <p class="note">Right now: <b>${me === "both" ? "shared by both players" : esc(nm(me))}</b></p>
+      <button class="btn ghost wide" id="who">Change who's on this device</button></div>
+    <div class="card stack"><span class="label">Start over</span>
+      <p class="note">Resets coins, streaks and the current turn. Drawings in the gallery stay.</p>
+      <button class="btn ghost wide" id="reset" style="color:var(--danger)">Reset the game</button></div>`;
+  $("#names").addEventListener("submit", async e => {
+    e.preventDefault(); const a = $("#n1").value.trim(), b = $("#n2").value.trim();
+    if (!a || !b){ toast("Both players need a name."); return; }
+    const next = clone(S); next.players = [a, b]; next.updated = Date.now();
+    if (await store.save(next)){ S = next; toast("Names saved."); render(); }
+  });
+  bindOnline();
+  $("#who").addEventListener("click", () => { me = null; ls.del("me"); render(); });
+  let arm = false;
+  $("#reset").addEventListener("click", async e => {
+    if (!arm){ arm = true; e.currentTarget.textContent = "Tap again to reset"; return; }
+    const next = freshState(nm(0), nm(1));
+    if (await store.save(next)){ S = next; ls.del("draft"); ls.del("guess"); ls.del("options"); view = {screen:"home"}; render(); toast("Fresh start!"); }
+  });
+  bindGo();
+}
+
+/* ---- two-phone setup ---- */
+function inviteLink(){ return location.origin + location.pathname + "#join=" + btoa(JSON.stringify(store.cfg)); }
+function onlineCard(){
+  const hosted = /^https?:$/.test(location.protocol);
+  if (store.mode === "shared") return `<div class="card stack"><span class="label">Two phones</span>
+    <p class="note">This game is online. Anyone with the invite link can play in it, so only send it to your partner.</p>
+    <div class="field"><label class="label" for="inv">Invite link</label><input id="inv" readonly value="${esc(inviteLink())}"></div>
+    <button class="btn teal wide" id="copy">Copy invite link</button>
+    <button class="btn ghost wide" id="leave">Disconnect this device</button></div>`;
+  if (!hosted) return `<div class="card stack"><span class="label">Two phones</span>
+    <p class="note">To play on two phones, first put this file on a web host, then open it from its web address.</p></div>`;
+  return `<form class="card stack" id="online"><span class="label">Two phones</span>
+    <p class="note">Paste your Firebase Realtime Database address to play from separate devices.</p>
+    <div class="field"><label class="label" for="dburl">Database address</label><input id="dburl" type="url" placeholder="https://….firebaseio.com" autocomplete="off"></div>
+    <button class="btn teal wide" type="submit">Go online</button></form>`;
+}
+function bindOnline(){
+  const f = $("#online");
+  if (f) f.addEventListener("submit", async e => {
+    e.preventDefault();
+    const u = cleanDbUrl($("#dburl").value);
+    if (!u){ toast("That doesn't look like a Firebase database address."); return; }
+    const c = {u, r:newRoom()};
+    try {
+      await put(c, "state", S);
+      for (const d of gallery) await put(c, "gallery/d" + (Number(d.at) || Date.now()), d);
+    } catch (err) { console.warn(err); toast("Couldn't connect. Check the address and the database rules."); return; }
+    ls.set("sync", c); location.reload();
+  });
+  const copy = $("#copy");
+  if (copy) copy.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(inviteLink()); toast("Invite link copied."); }
+    catch { $("#inv").select(); toast("Select the link and copy it."); }
+  });
+  const leave = $("#leave");
+  if (leave) leave.addEventListener("click", () => {
+    if (!confirm("Disconnect this device from the online game?")) return;
+    forgetGame(); ls.del("sync"); location.reload();
+  });
+}
+
+/* ---------- boot ---------- */
+// A one-device game paints at once. An online game waits for the server, so stale data can't overwrite it.
+if (store.mode === "local"){
+  const cached = ls.get("state", null);
+  if (cached){ S = cached; gallery = ls.get("gallery", []); ready = true; render(); }
+}
+
+const busy = () => ["draw","guess"].includes(view.screen);
+store.init(state => {
+  const changed = JSON.stringify(state) !== JSON.stringify(S);
+  S = state; if (state) ls.set("state", state);
+  const wasReady = ready; ready = true;
+  if (!wasReady || (changed && !busy())) render();
+  else if (changed && view.screen === "guess" && (!S || S.phase !== "guess")){ view = {screen:"home"}; render(); }
+}, list => {
+  gallery = list;
+  if (ready && ["home","gallery"].includes(view.screen)) render();
+});
+setTimeout(() => { if (!ready) app.querySelector(".splash p").textContent = "Still connecting. Check your internet, then reload."; }, 8000);
+})();
+</script>
+
+</body></html>
