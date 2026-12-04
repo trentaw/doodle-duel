@@ -1,5 +1,10 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Doodle Duel</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#FF7A1A">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;700;800&family=Nunito:wght@500;700;800;900&display=swap">
@@ -276,6 +281,62 @@ let gallery = [];
 let ready = false;
 let me = ls.get("me", null);   // 0, 1, or "both" for a shared device
 let view = {screen:"home"};    // local UI state
+
+/* ---------- push notifications (online games only) ---------- */
+// Public half of the VAPID key pair. The private half lives only in the Cloud Function (see PUSH.md).
+const VAPID_PUBLIC = "BCmOKS9R7LoGnaJficIJmjk188WYH4xoB5u9JczA-Iw-eFHTyGf4ze6961EWy04Bqjyy_m8zxQQgtevUYrtwtBc";
+const pushOk = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const canPush = () => store.mode === "shared" && (me === 0 || me === 1);
+const b64ToU8 = s => { const p = "=".repeat((4 - s.length % 4) % 4); const r = atob((s + p).replace(/-/g,"+").replace(/_/g,"/")); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+async function currentSub(){
+  const reg = await navigator.serviceWorker.getRegistration();
+  return reg ? reg.pushManager.getSubscription() : null;
+}
+async function savePush(){
+  const reg = await navigator.serviceWorker.register("sw.js");
+  await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) ||
+    await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64ToU8(VAPID_PUBLIC)});
+  await put(store.cfg, "push/p" + me, sub.toJSON());
+}
+async function dropPush(){
+  const sub = await currentSub(); if (sub) await sub.unsubscribe();
+  await fetch(roomUrl(store.cfg, "push/p" + me), {method: "DELETE"});
+}
+function pushCard(){
+  if (!canPush()) return "";
+  return `<div class="card stack"><span class="label">Turn notifications</span>
+    <p class="note" id="pushnote">Checking…</p>
+    <button class="btn teal wide" id="pushbtn" hidden></button></div>`;
+}
+async function bindPush(){
+  const note = $("#pushnote"), btn = $("#pushbtn"); if (!note) return;
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (!pushOk){
+    note.textContent = /iPhone|iPad/.test(navigator.userAgent) && !standalone
+      ? "On iPhone, tap Share, then Add to Home Screen, and open Doodle Duel from there. Then you can turn notifications on."
+      : "This browser can't do notifications.";
+    return;
+  }
+  if (Notification.permission === "denied"){ note.textContent = "Notifications are blocked for this site. Allow them in your browser or phone settings."; return; }
+  const sub = await currentSub().catch(() => null);
+  const on = !!sub && Notification.permission === "granted";
+  note.textContent = on ? "On. You'll get a ping on this device when it's your turn." : "Get a ping on this device when it's your turn, even if the game is closed.";
+  btn.textContent = on ? "Turn notifications off" : "Turn notifications on"; btn.className = "btn wide " + (on ? "ghost" : "teal"); btn.hidden = false;
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    try {
+      if (on) await dropPush();
+      else {
+        if (await Notification.requestPermission() !== "granted"){ toast("Notifications weren't allowed."); btn.disabled = false; return; }
+        await savePush();
+      }
+      render();
+    } catch (e) { console.warn(e); toast("Couldn't change notifications just now."); btn.disabled = false; }
+  });
+}
+// Subscriptions can change, so quietly re-save this device's on every launch.
+if (pushOk && canPush() && Notification.permission === "granted") savePush().catch(e => console.warn(e));
 
 function freshState(a, b){
   return { v:1, players:[a, b], drawer:0, phase:"pick", word:null, level:null, drawing:null,
@@ -695,6 +756,7 @@ function renderSettings(){
       <button class="btn teal wide" type="submit">Save names</button>
     </form>
     ${onlineCard()}
+    ${pushCard()}
     <div class="card stack"><span class="label">This device</span>
       <p class="note">Right now: <b>${me === "both" ? "shared by both players" : esc(nm(me))}</b></p>
       <button class="btn ghost wide" id="who">Change who's on this device</button></div>
@@ -708,6 +770,7 @@ function renderSettings(){
     if (await store.save(next)){ S = next; toast("Names saved."); render(); }
   });
   bindOnline();
+  bindPush();
   $("#who").addEventListener("click", () => { me = null; ls.del("me"); render(); });
   let arm = false;
   $("#reset").addEventListener("click", async e => {
